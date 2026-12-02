@@ -31,3 +31,7 @@ jobs:
     uses: ./.github/workflows/supabase.yml
     with:
       working-directory: example
+  secrets:
+    uses: ./.github/workflows/secrets.yml
+    with:
+      working-directory: example
