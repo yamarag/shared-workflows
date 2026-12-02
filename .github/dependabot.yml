@@ -1,0 +1,10 @@
+version: 2
+updates:
+  # Keep the SHA-pinned actions used by the shared workflows up to date.
+  # After merging an update, release a new patch version.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
