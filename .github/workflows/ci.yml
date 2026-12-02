@@ -18,3 +18,7 @@ jobs:
     uses: ./.github/workflows/web.yml
     with:
       working-directory: example
+  rust:
+    uses: ./.github/workflows/rust.yml
+    with:
+      working-directory: example
