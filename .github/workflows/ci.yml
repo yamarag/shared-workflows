@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # On main every commit gets its own group, so no run is canceled or replaced.
+  # On other branches a newer push cancels the older run.
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+# Exercise the workflows of this commit against the sample app in example/.
+jobs:
+  web:
+    uses: ./.github/workflows/web.yml
+    with:
+      working-directory: example
+  rust:
+    uses: ./.github/workflows/rust.yml
+    with:
+      working-directory: example
+  worker:
+    uses: ./.github/workflows/worker.yml
+    with:
+      working-directory: example
+      worker-directory: worker
+  supabase:
+    uses: ./.github/workflows/supabase.yml
+    with:
+      working-directory: example
+  secrets:
+    uses: ./.github/workflows/secrets.yml
+    with:
+      working-directory: example

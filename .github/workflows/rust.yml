@@ -1,0 +1,63 @@
+name: Rust
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Folder that holds mise.toml and package.json, relative to the repository root
+        type: string
+        default: "."
+      tauri-directory:
+        description: Folder that holds the Tauri crate (Cargo.toml), relative to working-directory
+        type: string
+        default: src-tauri
+
+permissions:
+  contents: read
+
+env:
+  MISE_VERSION: 2025.12.13
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      MANIFEST: ${{ inputs.tauri-directory }}/Cargo.toml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          experimental: true
+          working_directory: ${{ inputs.working-directory }}
+          # core:rust (rustup) has no lockfile URLs, so the action's automatic
+          # `mise install --locked` fails. Install without --locked instead;
+          # versions stay exact in mise.toml.
+          install: false
+      - run: mise install
+      - name: Install Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            libxdo-dev \
+            patchelf
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ inputs.working-directory }}/${{ inputs.tauri-directory }}
+      # Tauri's generate_context! needs the built frontend to exist.
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: cargo fmt --manifest-path "$MANIFEST" --check
+      - run: cargo clippy --manifest-path "$MANIFEST" -- -D warnings
+      - run: cargo test --manifest-path "$MANIFEST"

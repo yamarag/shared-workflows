@@ -1,0 +1,49 @@
+name: Supabase
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Folder that holds mise.toml, package.json and supabase/, relative to the repository root
+        type: string
+        default: "."
+
+permissions:
+  contents: read
+
+env:
+  MISE_VERSION: 2025.12.13
+
+jobs:
+  supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          experimental: true
+          working_directory: ${{ inputs.working-directory }}
+          # core:rust (rustup) has no lockfile URLs, so the action's automatic
+          # `mise install --locked` fails. Install without --locked instead;
+          # versions stay exact in mise.toml.
+          install: false
+      - run: mise install
+      - run: bun install --frozen-lockfile
+      # Keep db, auth (gotrue), REST (postgrest) and the gateway (kong); skip the rest.
+      - name: Start local Supabase
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit,realtime,storage-api,postgres-meta
+      - run: supabase test db
+      - run: bun run test:integration
+      - name: Show containers on failure
+        if: failure() || cancelled()
+        run: docker ps -a
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
