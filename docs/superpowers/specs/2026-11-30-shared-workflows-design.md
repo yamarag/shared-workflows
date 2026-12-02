@@ -135,8 +135,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # On main every commit gets its own group, so no run is canceled or replaced.
+  # On other branches a newer push cancels the older run.
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   web:
@@ -152,7 +154,7 @@ jobs:
 ```
 
 - CIは「すべてのブランチへのプッシュ」で動かし、`pull_request` では動かさない。プルリクエストは自分のブランチからしか出ないので、プッシュの結果がそのままプルリクエストに表示される。2回走らず、途中のCIの確認もブランチのプッシュだけで済む（自動レビューの設計書の「途中でプルリクエストを作らない」と合う）。タグのプッシュでは動かさない
-- 同じブランチに新しいプッシュが来たら前の回を止める。main は止めない
+- 同じブランチに新しいプッシュが来たら前の回を止める。main は止めない。main はコミットごとに別のグループにする（同じグループだと、実行中の回は止まらなくても、待っている回が次のプッシュに置き換えられて消えるため）
 - 変えたファイルで流すものを絞ることはしない。文書に秘密情報が紛れ込むこともあるので gitleaks は毎回走らせたいのと、今のCIは1.5分ほどで終わるため。キャッシュは今のまま（Rust の `Swatinem/rust-cache` と mise-action の標準のキャッシュ）
 - この形は app-template にも入れる
 

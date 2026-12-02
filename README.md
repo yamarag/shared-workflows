@@ -34,8 +34,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # On main every commit gets its own group, so no run is canceled or replaced.
+  # On other branches a newer push cancels the older run.
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   web:
@@ -51,7 +53,7 @@ jobs:
 ```
 
 - CI はすべてのブランチへのプッシュで動かし、`pull_request` では動かさない（プルリクエストは自分のブランチからしか出ないので、プッシュの結果がそのままプルリクエストに表示される）
-- 同じブランチに新しいプッシュが来たら前の回を止める。main は止めない
+- 同じブランチに新しいプッシュが来たら前の回を止める。main はコミットごとに別のグループにして、止めも置き換えもしない
 - `@v1.0.0` のような正確なバージョンで呼ぶ。`@main` や `@v1` では呼ばない
 
 ## 呼ぶ側の約束
