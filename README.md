@@ -58,11 +58,12 @@ jobs:
 
 ## 呼ぶ側の約束
 
-- `working-directory` に `mise.toml`（とその `mise.lock`）と `bun.lock` を置く。node・bun・rust・supabase・gitleaks のバージョンはここから入る
+- `working-directory` に `mise.toml` と `bun.lock` を置く。node・bun・rust・supabase・gitleaks のバージョンはここから入る（`mise install` で入れるので `mise.lock` は必須ではないが、置けば手元と同じものが入る）。rust は `components = "rustfmt,clippy"` を付ける（`rust.yml` が `cargo fmt` と `cargo clippy` を使うため）
 - `package.json` に `lint`・`typecheck`・`test`（vitest）・`build` のスクリプトがある
 - Supabase を使うアプリは `test:integration` のスクリプトがある。接続先は `supabase status` から読む（リポジトリにキーを置かない）
 - Workers のフォルダ（Bun のワークスペース）に `typecheck`・`test` のスクリプトがある
 - Tauri の `frontendDist` は、`bun run build` が作るフォルダを指す
+- gitleaks の誤検知を許すときは、該当行の `gitleaks:allow` か `.gitleaks.toml` の allowlist を使う。`.gitleaksignore`（コミットごとの指紋）は使わない。`secrets.yml` はマージコミットの差分も調べるので、手元でマージすると同じ行がマージコミットの指紋で再び見つかり、main の CI が失敗するため
 
 ## バージョン
 

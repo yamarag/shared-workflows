@@ -113,7 +113,7 @@ game-collection の `.github/workflows/checks.yml`（web・relay・rust・databa
 | `rust.yml` | Tauri の Linux 用のシステムパッケージを入れる、Rust のキャッシュ、`bun run build`（Tauri が画面側のビルド結果を必要とするため）、`cargo fmt --check`、`cargo clippy -- -D warnings`、`cargo test` | `working-directory`（既定 `.`）、`tauri-directory`（既定 `src-tauri`。`working-directory` からの場所） |
 | `worker.yml` | Cloudflare Workers の `typecheck` と `test --run`（`bun run --cwd <フォルダ>`） | `working-directory`（既定 `.`）、`worker-directory`（既定 `relay`。`working-directory` からの場所） |
 | `supabase.yml` | 手元用の Supabase を起動（db・auth・REST・gateway だけ。game-collection と同じ除外リスト）、`supabase test db`、`bun run test:integration`、失敗時に `docker ps -a`、最後に必ず `supabase stop --no-backup` | `working-directory`（既定 `.`） |
-| `secrets.yml` | gitleaks で、リポジトリの全履歴を調べる（`--redact`。履歴全体を取るため `fetch-depth: 0`） | `working-directory`（既定 `.`。mise.toml を読む場所。調べる対象は常にリポジトリ全体） |
+| `secrets.yml` | gitleaks で、リポジトリの全履歴を調べる（`--redact`。履歴全体を取るため `fetch-depth: 0`。衝突の解決で入った秘密情報も見つけるため、マージコミットの差分も調べる） | `working-directory`（既定 `.`。mise.toml を読む場所。調べる対象は常にリポジトリ全体） |
 
 - 入力値の `working-directory` は、`defaults.run.working-directory` と mise-action の `working_directory` に渡す。shared-workflows 自身が見本アプリ（`example/`）を試すために要る。各アプリは普段は省略する
 - 呼ぶ側が守る約束：`mise.toml` と `bun.lock` を `working-directory` に置く。`package.json` に `lint`・`typecheck`・`test`（vitest）・`build` のスクリプトを持つ。Supabase を使うアプリは `test:integration` を持つ。Workers のフォルダは `typecheck`・`test` を持つ。約束から外れるアプリが出てきたら、そのとき入力値を足す（中くらいの番号を上げる）
@@ -155,7 +155,7 @@ jobs:
 
 - CIは「すべてのブランチへのプッシュ」で動かし、`pull_request` では動かさない。プルリクエストは自分のブランチからしか出ないので、プッシュの結果がそのままプルリクエストに表示される。2回走らず、途中のCIの確認もブランチのプッシュだけで済む（自動レビューの設計書の「途中でプルリクエストを作らない」と合う）。タグのプッシュでは動かさない
 - 同じブランチに新しいプッシュが来たら前の回を止める。main は止めない。main はコミットごとに別のグループにする（同じグループだと、実行中の回は止まらなくても、待っている回が次のプッシュに置き換えられて消えるため）
-- 変えたファイルで流すものを絞ることはしない。文書に秘密情報が紛れ込むこともあるので gitleaks は毎回走らせたいのと、今のCIは1.5分ほどで終わるため。キャッシュは今のまま（Rust の `Swatinem/rust-cache` と mise-action の標準のキャッシュ）
+- 変えたファイルで流すものを絞ることはしない。文書に秘密情報が紛れ込むこともあるので gitleaks は毎回走らせたいのと、今のCIは1.5分ほどで終わるため。キャッシュは今のまま（Rust の `Swatinem/rust-cache`）。mise-action のキャッシュは、`install: false` にしているため実際には保存されない（game-collection の checks.yml から引き継いだ状態。1ジョブ10〜15秒ほどなので、直すのは後の版）
 - この形は app-template にも入れる
 
 **見本アプリ**（`example/`）
