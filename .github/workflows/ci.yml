@@ -22,3 +22,8 @@ jobs:
     uses: ./.github/workflows/rust.yml
     with:
       working-directory: example
+  worker:
+    uses: ./.github/workflows/worker.yml
+    with:
+      working-directory: example
+      worker-directory: worker
