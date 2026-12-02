@@ -42,7 +42,7 @@ jobs:
       - run: supabase test db
       - run: bun run test:integration
       - name: Show containers on failure
-        if: failure()
+        if: failure() || cancelled()
         run: docker ps -a
       - name: Stop local Supabase
         if: always()
