@@ -27,3 +27,7 @@ jobs:
     with:
       working-directory: example
       worker-directory: worker
+  supabase:
+    uses: ./.github/workflows/supabase.yml
+    with:
+      working-directory: example
