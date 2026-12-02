@@ -4,4 +4,4 @@
 
 いまは設計書だけがある状態。
 
-- 設計書：[docs/design/2026-11-30-shared-workflows-design.md](docs/design/2026-11-30-shared-workflows-design.md)
+- 設計書：[docs/superpowers/specs/2026-11-30-shared-workflows-design.md](docs/superpowers/specs/2026-11-30-shared-workflows-design.md)
