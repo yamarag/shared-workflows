@@ -61,6 +61,7 @@ jobs:
 - `working-directory` に `mise.toml` と `bun.lock` を置く。node・bun・rust・supabase・gitleaks のバージョンはここから入る（`mise install` で入れるので `mise.lock` は必須ではないが、置けば手元と同じものが入る）。rust は `components = "rustfmt,clippy"` を付ける（`rust.yml` が `cargo fmt` と `cargo clippy` を使うため）
 - `package.json` に `lint`・`typecheck`・`test`（vitest）・`build` のスクリプトがある
 - Supabase を使うアプリは `test:integration` のスクリプトがある。接続先は `supabase status` から読む（リポジトリにキーを置かない）
+- Supabase のポートは、既定の 54320〜54329 のままにする。`supabase.yml` は、この範囲を最初に予約して、外への通信に割り当てられないようにする（割り当てられると `supabase start` が失敗する）。変えたアプリも動くが、予約の対象から外れる
 - Workers のフォルダ（Bun のワークスペース）に `typecheck`・`test` のスクリプトがある
 - Tauri の `frontendDist` は、`bun run build` が作るフォルダを指す
 - gitleaks の誤検知を許すときは、該当行の `gitleaks:allow` か `.gitleaks.toml` の allowlist を使う。`.gitleaksignore`（コミットごとの指紋）は使わない。`secrets.yml` はマージコミットの差分も調べるので、手元でマージすると同じ行がマージコミットの指紋で再び見つかり、main の CI が失敗するため
@@ -78,4 +79,4 @@ jobs:
 
 `.github/workflows/ci.yml` が、そのコミットにある5つのワークフローを、見本アプリ（`example/`）に向けて呼ぶ。タグを付ける前の版をそのまま試せる。
 
-見本アプリの Supabase は、他のアプリの手元の Supabase と同時に動かせるよう、ポートを `5532x` にずらしてある。
+見本アプリの Supabase は、他のアプリの手元の Supabase と同時に動かせるよう、ポートを `5532x` にずらしてある。`supabase.yml` は、この範囲も予約する。
