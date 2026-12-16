@@ -112,7 +112,7 @@ game-collection の `.github/workflows/checks.yml`（web・relay・rust・databa
 | `web.yml` | `bun run lint`、`bun run typecheck`、`bun run test --run`、`bun run build` | `working-directory`（既定 `.`） |
 | `rust.yml` | Tauri の Linux 用のシステムパッケージを入れる、Rust のキャッシュ、`bun run build`（Tauri が画面側のビルド結果を必要とするため）、`cargo fmt --check`、`cargo clippy -- -D warnings`、`cargo test` | `working-directory`（既定 `.`）、`tauri-directory`（既定 `src-tauri`。`working-directory` からの場所） |
 | `worker.yml` | Cloudflare Workers の `typecheck` と `test --run`（`bun run --cwd <フォルダ>`） | `working-directory`（既定 `.`）、`worker-directory`（既定 `relay`。`working-directory` からの場所） |
-| `supabase.yml` | 最初に Supabase のポート（既定の 54320〜54329 と、見本アプリの 55320〜55329）を予約し、外への通信に割り当てられないようにする。手元用の Supabase を起動（db・auth・REST・gateway だけ。game-collection と同じ除外リスト）、`supabase test db`、`bun run test:integration`、起動の失敗時にポートを使っているもの、失敗時に `docker ps -a`、最後に必ず `supabase stop --no-backup` | `working-directory`（既定 `.`） |
+| `supabase.yml` | 最初に Supabase のポート（既定の 54320〜54329 と、見本アプリの 55320〜55329）を予約し、外への通信に割り当てられないようにする。手元用の Supabase を起動（db・auth・REST・gateway だけ。game-collection と同じ除外リスト。標準出力には手元のキーと DB の URL が入るので、ログに残さない）、`supabase test db`、`bun run test:integration`、起動の失敗時にポートを使っているもの、失敗時に `docker ps -a`、最後に必ず `supabase stop --no-backup` | `working-directory`（既定 `.`） |
 | `secrets.yml` | gitleaks で、リポジトリの全履歴を調べる（`--redact`。履歴全体を取るため `fetch-depth: 0`。衝突の解決で入った秘密情報も見つけるため、マージコミットの差分も調べる） | `working-directory`（既定 `.`。mise.toml を読む場所。調べる対象は常にリポジトリ全体） |
 
 - 入力値の `working-directory` は、`defaults.run.working-directory` と mise-action の `working_directory` に渡す。shared-workflows 自身が見本アプリ（`example/`）を試すために要る。各アプリは普段は省略する
