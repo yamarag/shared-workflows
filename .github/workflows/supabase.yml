@@ -22,6 +22,15 @@ jobs:
       run:
         working-directory: ${{ inputs.working-directory }}
     steps:
+      # Supabase's ports (supabase/config.jsonc) are inside the range Linux hands out to outgoing
+      # connections, so a download could take 54322 and make `supabase start` fail. Keep this step
+      # first: it does not free ports that are already taken.
+      # 54320-54329 are the Supabase defaults, which the callers use; 55320-55329 are the sample
+      # app's (example/).
+      - name: Reserve the local Supabase ports
+        # inputs.working-directory does not exist before checkout.
+        working-directory: ${{ github.workspace }}
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329,55320-55329
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -38,7 +47,14 @@ jobs:
       - run: bun install --frozen-lockfile
       # Keep db, auth (gotrue), REST (postgrest) and the gateway (kong); skip the rest.
       - name: Start local Supabase
+        id: supabase-start
         run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit,realtime,storage-api,postgres-meta
+      # Names, addresses and ports only: no command lines or environment, which can hold keys.
+      - name: Show who uses the Supabase ports on failure
+        if: failure() && steps.supabase-start.outcome == 'failure'
+        run: |
+          sysctl net.ipv4.ip_local_port_range net.ipv4.ip_local_reserved_ports
+          sudo ss -tanp '( sport >= :54320 and sport <= :54329 ) or ( sport >= :55320 and sport <= :55329 )'
       - run: supabase test db
       - run: bun run test:integration
       - name: Show containers on failure
