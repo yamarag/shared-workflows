@@ -41,15 +41,15 @@ concurrency:
 
 jobs:
   web:
-    uses: yamarag/shared-workflows/.github/workflows/web.yml@v1.0.0
+    uses: yamarag/shared-workflows/.github/workflows/web.yml@v1.0.1
   rust:
-    uses: yamarag/shared-workflows/.github/workflows/rust.yml@v1.0.0
+    uses: yamarag/shared-workflows/.github/workflows/rust.yml@v1.0.1
   worker:        # Workers を使うアプリだけ
-    uses: yamarag/shared-workflows/.github/workflows/worker.yml@v1.0.0
+    uses: yamarag/shared-workflows/.github/workflows/worker.yml@v1.0.1
   supabase:      # Supabase を使うアプリだけ
-    uses: yamarag/shared-workflows/.github/workflows/supabase.yml@v1.0.0
+    uses: yamarag/shared-workflows/.github/workflows/supabase.yml@v1.0.1
   secrets:
-    uses: yamarag/shared-workflows/.github/workflows/secrets.yml@v1.0.0
+    uses: yamarag/shared-workflows/.github/workflows/secrets.yml@v1.0.1
 ```
 
 - CI はすべてのブランチへのプッシュで動かし、`pull_request` では動かさない（プルリクエストは自分のブランチからしか出ないので、プッシュの結果がそのままプルリクエストに表示される）
