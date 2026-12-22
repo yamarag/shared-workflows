@@ -21,9 +21,15 @@ jobs:
     with:
       working-directory: example
   rust:
+    name: rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
     uses: ./.github/workflows/rust.yml
     with:
       working-directory: example
+      runs-on: ${{ matrix.os }}
   worker:
     uses: ./.github/workflows/worker.yml
     with:

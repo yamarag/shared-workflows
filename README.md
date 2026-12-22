@@ -12,13 +12,14 @@
 | ファイル | 中身 | 入力値（既定値） |
 | --- | --- | --- |
 | `web.yml` | `bun run lint`、`bun run typecheck`、`bun run test --run`、`bun run build` | `working-directory`（`.`） |
-| `rust.yml` | Tauri の Linux 用システムパッケージを入れ、画面側をビルドしてから `cargo fmt --check`、`cargo clippy -- -D warnings`、`cargo test` | `working-directory`（`.`）、`tauri-directory`（`src-tauri`） |
+| `rust.yml` | Linux では Tauri 用のシステムパッケージを入れ、画面側をビルドしてから `cargo fmt --check`、`cargo clippy -- -D warnings`、`cargo test` | `working-directory`（`.`）、`tauri-directory`（`src-tauri`）、`runs-on`（`ubuntu-latest`。`v1.1.0` から） |
 | `worker.yml` | Cloudflare Workers の `typecheck` と `test --run` | `working-directory`（`.`）、`worker-directory`（`relay`） |
 | `supabase.yml` | 手元用の Supabase（db・auth・REST・gateway）を起動し、`supabase test db` と `bun run test:integration` | `working-directory`（`.`） |
 | `secrets.yml` | gitleaks でリポジトリの全履歴を調べる（`--redact`） | `working-directory`（`.`。mise.toml を読む場所。調べる対象は常にリポジトリ全体） |
 
 - `working-directory` は、リポジトリのルートからの場所。`tauri-directory` と `worker-directory` は `working-directory` からの場所
 - どのワークフローも `permissions: contents: read` だけで動き、秘密情報は受け取らない
+- `runs-on` は、ジョブを動かすランナーのラベル（`ubuntu-latest`・`macos-latest`・`windows-latest` など）。OS ごとに違うコードがあるアプリは、下の「OS ごとに Rust を確かめる」のように並べて呼ぶ。公開リポジトリなら、Mac と Windows の標準のランナーも無料
 
 ## 呼び方
 
@@ -56,6 +57,28 @@ jobs:
 - 同じブランチに新しいプッシュが来たら前の回を止める。main はコミットごとに別のグループにして、止めも置き換えもしない
 - `@v1.0.0` のような正確なバージョンで呼ぶ。`@main` や `@v1` では呼ばない
 
+### OS ごとに Rust を確かめる（`v1.1.0` から）
+
+OS ごとに別のコードを書くアプリ（`#[cfg(target_os = "...")]` など）は、`rust` を3つの OS に並べて呼ぶ。1つの OS で失敗しても、ほかの OS の結果を見られるように `fail-fast: false` にする。
+
+```yaml
+jobs:
+  rust:
+    name: rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    uses: yamarag/shared-workflows/.github/workflows/rust.yml@v1.1.0
+    with:
+      runs-on: ${{ matrix.os }}
+```
+
+- どの OS でも、手順は bash で動く（Windows も PowerShell ではなく Git Bash）
+- Tauri 用のシステムパッケージ（`apt-get`）を入れるのは Linux のときだけ。Mac と Windows は、ランナーに入っているもので足りる
+- Mac と Windows でも `mise install` を走らせるので、`mise.toml` のツールはすべて、その OS で入るものにする
+- Windows では、Tauri のビルドが `src-tauri/icons/icon.ico`（`tauri.conf.json` の `bundle.icon` に `.ico` があれば、そのファイル）を必要とする。`bundle.active` が `false` でも要る
+
 ## 呼ぶ側の約束
 
 - `working-directory` に `mise.toml` と `bun.lock` を置く。node・bun・rust・supabase・gitleaks のバージョンはここから入る（`mise install` で入れるので `mise.lock` は必須ではないが、置けば手元と同じものが入る）。rust は `components = "rustfmt,clippy"` を付ける（`rust.yml` が `cargo fmt` と `cargo clippy` を使うため）
@@ -77,6 +100,6 @@ jobs:
 
 ## このリポジトリの CI
 
-`.github/workflows/ci.yml` が、そのコミットにある5つのワークフローを、見本アプリ（`example/`）に向けて呼ぶ。タグを付ける前の版をそのまま試せる。
+`.github/workflows/ci.yml` が、そのコミットにある5つのワークフローを、見本アプリ（`example/`）に向けて呼ぶ。タグを付ける前の版をそのまま試せる。`rust.yml` は、Linux・Mac・Windows の3つで呼ぶ。
 
 見本アプリの Supabase は、他のアプリの手元の Supabase と同時に動かせるよう、ポートを `5532x` にずらしてある。`supabase.yml` は、この範囲も予約する。
