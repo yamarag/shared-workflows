@@ -41,6 +41,11 @@ display-control（DDC/CI でモニターの入力を切り替える Tauri アプ
 - 1回目の設計書：`rust.yml` の行に `runs-on` を足し、費用の決まりと失敗の条件を上の「前提の見直し」に合わせて直す
 - マージ依頼で main に入れた後、`v1.1.0` のタグを付け、リリースノートに「入力値 `runs-on` の追加。省けば今と同じ」を書く
 
+## 作業中にわかったこと（2026-12-22）
+
+- Windows では、Tauri のビルド（tauri-build）が Windows のリソースを作るために `icons/icon.ico` を必要とする。`bundle.active` が `false` でも要る。見本アプリに `icon.ico` を足し、README の呼ぶ側の注意に書いた
+- macOS のランナーで、`mise install` が aqua のツールを調べるときに GitHub の API の回数制限（認証なしは IP ごとに1時間60回）に当たって失敗した。mise-action はトークンを自分の中だけで使い、後の手順に渡さないため。`rust.yml` の `mise install` の手順にだけ、読み取り専用の `github.token` を `MISE_GITHUB_TOKEN` として渡す。ほかの4本の同じ穴は #11 で直す
+
 ## 作る人に任せること
 
 - Mac・Windows で何かが通らなかったときの直し方（例：見本アプリの `mise.toml` にある supabase・gitleaks が Windows で入らない場合など）。直すときは、既定の Linux の動きを変えないこと
