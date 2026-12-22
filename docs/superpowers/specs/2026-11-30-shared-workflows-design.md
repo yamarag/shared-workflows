@@ -31,14 +31,14 @@
 - ログや成果物に秘密情報やアプリのデータが出る
 - ここの変更で、各アプリのCIが知らないうちに壊れる
 - 外部の人のプルリクエストで、秘密情報を使う処理が動く
-- MacやWindowsの実行で時間を使いすぎ、無料の範囲を超える心配が出る
+- 大きいランナー（larger runners）など、公開リポジトリでも有料になる実行を使う
 
 ## 制約
 
 | 項目 | 内容 |
 | --- | --- |
 | 公開範囲 | このリポジトリも、呼び出す各アプリのリポジトリも、GitHubの公開リポジトリ（再利用ワークフローの実行時間は呼び出し側に数えられるので、呼び出し側も公開であることが無料の前提。秘密情報の検出も無料で使える） |
-| 費用 | 無料。MacとWindowsの実行はリリース時だけ |
+| 費用 | 無料。公開リポジトリで標準のランナーを使う分は、MacとWindowsも無料で上限もない（2026-12-22に見直し。[rust.yml を Mac と Windows でも動かす設計](2026-12-22-rust-multi-os-design.md)）。いつ流すかは呼ぶ側が決める |
 | ツールのバージョン | 呼び出し元のリポジトリの `mise.toml` から入れる（miseの公式アクション `jdx/mise-action`）。手元とCIで同じバージョンにする |
 | パッケージ管理 | Bun。テストは `bun run test`（`bun test` は別のテストランナーが動くので使わない） |
 | 他人が作ったアクション | コミットの固有番号（SHA）で固定する |
@@ -110,7 +110,7 @@ game-collection の `.github/workflows/checks.yml`（web・relay・rust・databa
 | ファイル | 中身（`bun install --frozen-lockfile` と mise によるツールの導入の後） | 入力値（すべて省略できる） |
 | --- | --- | --- |
 | `web.yml` | `bun run lint`、`bun run typecheck`、`bun run test --run`、`bun run build` | `working-directory`（既定 `.`） |
-| `rust.yml` | Tauri の Linux 用のシステムパッケージを入れる、Rust のキャッシュ、`bun run build`（Tauri が画面側のビルド結果を必要とするため）、`cargo fmt --check`、`cargo clippy -- -D warnings`、`cargo test` | `working-directory`（既定 `.`）、`tauri-directory`（既定 `src-tauri`。`working-directory` からの場所） |
+| `rust.yml` | Tauri の Linux 用のシステムパッケージを入れる、Rust のキャッシュ、`bun run build`（Tauri が画面側のビルド結果を必要とするため）、`cargo fmt --check`、`cargo clippy -- -D warnings`、`cargo test` | `working-directory`（既定 `.`）、`tauri-directory`（既定 `src-tauri`。`working-directory` からの場所）、`runs-on`（既定 `ubuntu-latest`。2026-12-22に追加、`v1.1.0`。Linux 用のシステムパッケージはLinuxのときだけ入れる） |
 | `worker.yml` | Cloudflare Workers の `typecheck` と `test --run`（`bun run --cwd <フォルダ>`） | `working-directory`（既定 `.`）、`worker-directory`（既定 `relay`。`working-directory` からの場所） |
 | `supabase.yml` | 最初に Supabase のポート（既定の 54320〜54329 と、見本アプリの 55320〜55329）を予約し、外への通信に割り当てられないようにする。手元用の Supabase を起動（db・auth・REST・gateway だけ。game-collection と同じ除外リスト。標準出力には手元のキーと DB の URL が入るので、ログに残さない）、`supabase test db`、`bun run test:integration`、起動の失敗時にポートを使っているもの、失敗時に `docker ps -a`、最後に必ず `supabase stop --no-backup` | `working-directory`（既定 `.`） |
 | `secrets.yml` | gitleaks で、リポジトリの全履歴を調べる（`--redact`。履歴全体を取るため `fetch-depth: 0`。衝突の解決で入った秘密情報も見つけるため、マージコミットの差分も調べる） | `working-directory`（既定 `.`。mise.toml を読む場所。調べる対象は常にリポジトリ全体） |
