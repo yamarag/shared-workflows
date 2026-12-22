@@ -11,6 +11,10 @@ on:
         description: Folder that holds the Tauri crate (Cargo.toml), relative to working-directory
         type: string
         default: src-tauri
+      runs-on:
+        description: Runner label for the job, such as ubuntu-latest, macos-latest or windows-latest
+        type: string
+        default: ubuntu-latest
 
 permissions:
   contents: read
@@ -20,11 +24,13 @@ env:
 
 jobs:
   rust:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 30
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
+        # Windows defaults to PowerShell; keep every step in bash on all OSes.
+        shell: bash
     env:
       MANIFEST: ${{ inputs.tauri-directory }}/Cargo.toml
     steps:
@@ -42,6 +48,8 @@ jobs:
           install: false
       - run: mise install
       - name: Install Tauri system dependencies
+        # macOS and Windows runners already have what Tauri needs.
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
