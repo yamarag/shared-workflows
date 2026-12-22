@@ -44,6 +44,11 @@ jobs:
           # versions stay exact in mise.toml.
           install: false
       - run: mise install
+        env:
+          # Authenticate mise's GitHub API calls (aqua tools). Unauthenticated
+          # calls share the runner IP's 60/hour limit with other users.
+          # Only this step gets the read-only token.
+          MISE_GITHUB_TOKEN: ${{ github.token }}
       - run: bun install --frozen-lockfile
       # Keep db, auth (gotrue), REST (postgrest) and the gateway (kong); skip the rest.
       # stdout lists the local keys and DB URL, so keep it out of the public log. Errors go to stderr.
