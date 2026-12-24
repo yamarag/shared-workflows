@@ -1,16 +1,17 @@
 {
   "productName": "shared-workflows-example",
-  "version": "0.1.0",
   "identifier": "io.github.yamarag.shared-workflows-example",
   "build": {
-    "frontendDist": "../dist"
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "bun run build"
   },
   "app": {
     "windows": [{ "title": "shared-workflows example", "width": 400, "height": 300 }],
     "security": { "csp": null }
   },
   "bundle": {
-    "active": false,
+    "active": true,
+    "macOS": { "signingIdentity": "-" },
     "icon": ["icons/icon.png", "icons/icon.ico"]
   }
 }

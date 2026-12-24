@@ -169,3 +169,37 @@ describe("崩してはいけない作り", () => {
     }
   });
 });
+
+it("見本の練習は、下書きを置かず、鍵も受け取らない", () => {
+  const yaml = workflow("release-rehearsal.yml");
+  expect([...yaml.matchAll(/^ *publish: (.+)$/gm)].map((match) => match[1])).toEqual(["false"]);
+  expect(yaml).not.toMatch(/\bsecrets\b/);
+});
+
+// 式は呼ぶ側に書くので、アプリが写す README の見本を確かめる
+describe("README の見本：下書きを出すか、練習だけにするか", () => {
+  const readme = readFileSync(resolve(import.meta.dirname, "../../README.md"), "utf8");
+  const sample = readme.match(/```yaml\n(name: Release\n[\s\S]+?)```/)?.[1] ?? "";
+  const expression = sample.match(/^ {6}publish: \$\{\{(.+)\}\}$/m)?.[1];
+  const publishes = (event_name: string, ref_type: string) =>
+    new Function("github", `return ${expression}`)({ event_name, ref_type });
+
+  it("手で動かせる", () => {
+    expect(sample).toMatch(/^ {2}workflow_dispatch:$/m);
+  });
+
+  it("書き込みの権限を渡し、鍵は名前で渡す", () => {
+    expect(sample).toMatch(/^ {4}permissions:\n {6}contents: write$/m);
+    expect(sample).toContain("TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}");
+    expect(sample).not.toContain("inherit");
+  });
+
+  it.each([
+    ["push", "tag", true],
+    ["push", "branch", false],
+    ["workflow_dispatch", "branch", false],
+    ["workflow_dispatch", "tag", false],
+  ])("%s（%s）で下書きを出す：%s", (event, ref, expected) => {
+    expect(publishes(event, ref)).toBe(expected);
+  });
+});

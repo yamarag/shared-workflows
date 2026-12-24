@@ -1,0 +1,56 @@
+name: Release rehearsal
+
+# Runs release-tauri.yml of this commit with the sample app: builds on macOS and Windows, signs with
+# a throwaway key, checks the signatures and writes latest.json. It never drafts a release.
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - .github/workflows/release-rehearsal.yml
+      - .github/workflows/release-tauri.yml
+      - scripts/release/**
+      - example/src-tauri/**
+      - example/package.json
+      - example/bun.lock
+      - example/mise.toml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    # The draft job asks for this, so the run would not even start without it. A rehearsal skips
+    # that job, and every other job lowers it to read.
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-tauri.yml
+    with:
+      working-directory: example
+      name: example
+      publish: false
+      builds: |
+        [
+          {
+            "os": "macos-latest",
+            "target": "universal-apple-darwin",
+            "rust-targets": "x86_64-apple-darwin aarch64-apple-darwin",
+            "bundles": "app",
+            "file": "macos/*.app.tar.gz",
+            "suffix": "universal.app.tar.gz",
+            "platforms": "darwin-x86_64,darwin-aarch64"
+          },
+          {
+            "os": "windows-latest",
+            "target": "x86_64-pc-windows-msvc",
+            "rust-targets": "x86_64-pc-windows-msvc",
+            "bundles": "nsis",
+            "file": "nsis/*-setup.exe",
+            "suffix": "x64-setup.exe",
+            "platforms": "windows-x86_64"
+          }
+        ]
