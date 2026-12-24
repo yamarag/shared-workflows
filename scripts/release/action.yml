@@ -1,0 +1,15 @@
+name: Release scripts
+description: >-
+  Tells release-tauri.yml where the scripts next to this file are. A called workflow checks out the
+  repository of its caller, so it cannot find them by itself. `uses: $/scripts/release` always takes
+  them from the commit of the workflow that is running.
+outputs:
+  path:
+    description: Folder that holds release.ts
+    value: ${{ steps.path.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: path
+      shell: bash
+      run: printf 'path=%s\n' "$GITHUB_ACTION_PATH" >> "$GITHUB_OUTPUT"
