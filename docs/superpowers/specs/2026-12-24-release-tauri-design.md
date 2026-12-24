@@ -38,7 +38,7 @@ display-control で動いているリリースの処理を、どの Tauri アプ
 | 公開は持ち主が行う | 作るのは下書きまで。公開する手順はどこにも置かない。公開済みの同じタグがあれば、何も変えずに止まる |
 | 練習では使い捨ての鍵を使う | `publish` が `false` なら `release` の環境に入らず、その場で鍵を作り、公開鍵もそれに差し替える |
 
-この4つは、ワークフローのファイルを読むテストでも確かめる。後の変更でうっかり崩したときに、CI で気づくため。
+この4つは、ワークフローのファイルを読むテストと、手順を作り物のコマンドで動かすテストで確かめる。後の変更でうっかり崩したときに、CI で気づくため。
 
 ## スクリプトの取り方
 
@@ -110,14 +110,14 @@ Secrets は `TAURI_SIGNING_PRIVATE_KEY` と `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
 - Secrets は名前で渡す（`secrets: inherit` は使わない）
 - 版の番号は `Cargo.toml` の `[package]` だけに、`数字.数字.数字` の形で書く。`tauri.conf.json` には書かない
 - `package.json` に `tauri` のスクリプトを持つ。`@tauri-apps/cli` は 2.12 以上（署名に版の番号が入るのがこの版から。入っていないと止まる）
-- `tauri.conf.json` で `bundle.active` を `true` にし、`plugins.updater` に `pubkey`・`endpoints`・`requireSignedVersion: true` を書く。`createUpdaterArtifacts` はワークフローが付けるので書かない
+- `tauri.conf.json` で `bundle.active` を `true` にし、`plugins.updater` に `pubkey`・`endpoints`・`requireSignedVersion: true` を書き、`tauri-plugin-updater` を登録する（登録と `endpoints` はワークフローでは確かめられない）。`createUpdaterArtifacts` はワークフローが付けるので書かない
 - `tauri.conf.json` の `build.beforeBuildCommand` に、画面側のビルド（`bun run build`）を書く。ワークフローは画面側を別にビルドしない
 - Mac 版を出すアプリは、正式な署名がなければ `bundle.macOS.signingIdentity` を `"-"`（簡易の署名）にする。書かないとアプリ本体が署名されず、しかもワークフローは気づかない（確かめるのは更新用の署名だけ）。署名のないアプリは、ダウンロードした Mac で開けないおそれがある
 
 ## 見本での練習
 
 - `release-rehearsal.yml` が、`release-tauri.yml` を `working-directory: example`、`publish: false`、Mac（両方入りの1本）と Windows（NSIS）で呼ぶ
-- 動かすのは、リリースのワークフロー・スクリプト・見本アプリを変えたブランチへのプッシュと、手で動かしたとき。display-control では8分ほどかかったので、毎回は流さない（ワークフローの中のアクションの更新は、ファイルが変わるので対象に入る）
+- 動かすのは、リリースのワークフロー・スクリプトか、見本アプリの Tauri 側（`src-tauri/`、`package.json`、`bun.lock`、`mise.toml`）を変えたブランチへのプッシュと、手で動かしたとき。display-control では8分ほどかかったので、毎回は流さない（ワークフローの中のアクションの更新は、ファイルが変わるので対象に入る）
 - 見本アプリも、公開鍵と更新情報の場所のほかは、上の約束どおりに設定する
 - 見本アプリに更新の部品（`tauri-plugin-updater`）は入れない。練習の鍵はその場で作るので、公開鍵も置かない
 - 見本は同じリポジトリの中の呼び出しなので、別のリポジトリから呼ばれたときにスクリプトが見つかるかは、display-control の練習で確かめる

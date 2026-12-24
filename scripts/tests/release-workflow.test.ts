@@ -111,6 +111,96 @@ function job(yaml: string, name: string): string {
 
 const count = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].length;
 
+// 取り違えると、入れた人に更新を届けられない版ができるか、本物の鍵が練習で使われる
+describe("ビルドして署名する手順", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "build-"));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  /** 作り物の bun で手順を走らせ、`tauri build` が受け取った鍵と公開鍵を返す */
+  function build(env: { PUBLISH: string; key?: string; password?: string }, pubkey = "app.pub") {
+    writeFileSync(
+      join(dir, "bun"),
+      `#!/bin/bash
+echo "$3 $4" >> "$DIR/calls"
+if [ "$3 $4" = "signer generate" ]; then
+  while [ "$1" != -w ]; do shift; done
+  echo throwaway.key > "$2"; echo throwaway.pub > "$2.pub"
+elif [ "$3" = build ]; then
+  jq -n --argjson config "\${@: -1}" '{ key: env.TAURI_SIGNING_PRIVATE_KEY, password: env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD, pubkey: $config.plugins.updater.pubkey }' > "$DIR/built"
+fi
+`,
+    );
+    chmodSync(join(dir, "bun"), 0o755);
+    writeFileSync(join(dir, "tauri.conf.json"), JSON.stringify({ plugins: { updater: { pubkey } } }));
+    const { status, stdout } = spawnSync(
+      "bash",
+      ["-eo", "pipefail", "-c", stepScript(workflow("release-tauri.yml"), "Build and sign")],
+      {
+        encoding: "utf8",
+        env: {
+          PATH: `${dir}:${process.env.PATH}`,
+          DIR: dir,
+          RUNNER_TEMP: dir,
+          GITHUB_OUTPUT: join(dir, "output"),
+          CONFIG: join(dir, "tauri.conf.json"),
+          TARGET: "target",
+          BUNDLES: "app",
+          PUBLISH: env.PUBLISH,
+          TAURI_SIGNING_PRIVATE_KEY: env.key ?? "",
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: env.password ?? "",
+        },
+      },
+    );
+    const read = (name: string) =>
+      existsSync(join(dir, name)) ? readFileSync(join(dir, name), "utf8") : "";
+    return {
+      status,
+      stdout,
+      generated: read("calls").includes("signer generate"),
+      built: read("built") ? JSON.parse(read("built")) : null,
+      output: read("output"),
+    };
+  }
+
+  it.each([
+    ["鍵がないとき", {}],
+    ["本物の鍵が渡ってしまったとき", { key: "real.key", password: "real" }],
+  ])("練習では、その場で作った鍵を使う：%s", (_, secrets) => {
+    const { status, built, output } = build({ PUBLISH: "false", ...secrets });
+    expect(status).toBe(0);
+    expect(built).toEqual({ key: "throwaway.key", password: "rehearsal", pubkey: "throwaway.pub" });
+    expect(output).toBe("pubkey=throwaway.pub\n");
+  });
+
+  it("本番では、渡された鍵とアプリの公開鍵を使い、鍵を作らない", () => {
+    const { status, generated, built, output } = build({
+      PUBLISH: "true",
+      key: "real.key",
+      password: "real",
+    });
+    expect(status).toBe(0);
+    expect(generated).toBe(false);
+    expect(built).toEqual({ key: "real.key", password: "real", pubkey: "app.pub" });
+    // 後の手順に渡るのは公開鍵だけ
+    expect(output).toBe("pubkey=app.pub\n");
+  });
+
+  it.each([
+    ["秘密鍵", { password: "real" }, "app.pub"],
+    ["パスワード", { key: "real.key" }, "app.pub"],
+    ["公開鍵", { key: "real.key", password: "real" }, ""],
+  ])("本番で%sがなければ、ビルドせずに止まる", (_, secrets, pubkey) => {
+    const { status, stdout, generated, built } = build({ PUBLISH: "true", ...secrets }, pubkey);
+    expect(status).not.toBe(0);
+    expect(stdout).toContain("::error::");
+    expect(generated).toBe(false);
+    expect(built).toBeNull();
+  });
+});
+
 // 練習では、鍵も権限も使わないので、崩れても気づけない。ここで見張る
 describe("崩してはいけない作り", () => {
   const yaml = workflow("release-tauri.yml");
@@ -126,6 +216,8 @@ describe("崩してはいけない作り", () => {
     const build = steps.find((step) => step.startsWith("      - name: Build and sign\n")) ?? "";
     expect(count(build, /\$\{\{ secrets\.TAURI_SIGNING_PRIVATE_KEY(_PASSWORD)? \}\}/g)).toBe(2);
     expect(count(yaml, /\bsecrets\b(?!:)/g)).toBe(2);
+    // 環境変数として、後の手順に残さない
+    expect(yaml).not.toContain("GITHUB_ENV");
   });
 
   it("書き込みの権限は draft だけが持つ", () => {

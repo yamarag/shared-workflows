@@ -169,24 +169,41 @@ jobs:
 
 **最初に準備すること**
 
-- 更新用の署名の鍵を、アプリごとに作る（`bun run tauri signer generate`）。なくすと、入れてあるアプリに更新を届けられなくなる
+- 更新用の署名の鍵を、アプリごとに作る（`bun run tauri signer generate`）。パスワードは必ず付ける（空だと、ワークフローが止まる）。鍵をなくすと、入れてあるアプリに更新を届けられなくなる
 - `release` の環境を作り、`v*` のタグでだけ使えるようにする。秘密鍵とパスワードは、この環境の Secrets（`TAURI_SIGNING_PRIVATE_KEY` と `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`）にだけ置く
 - `v*` のタグの付け直しと削除を、タグのルールセットで禁止する
 
 **アプリの設定**
 
-- 版の番号は `Cargo.toml` の `[package]` にだけ、`数字.数字.数字` の形で書く。`tauri.conf.json` には書かない
+- 版の番号は `Cargo.toml` の `[package]` にだけ、`数字.数字.数字` の形で書く。`tauri.conf.json` には書かない。Cargo のワークスペースから引き継ぐ形（`version.workspace = true`）は読めない。`target` フォルダも `tauri-directory` の中に置く
+- [更新の部品](https://v2.tauri.app/plugin/updater/)（`tauri-plugin-updater`）を入れ、アプリに登録する。`Cargo.toml` には `serde_json` も要る
 - `package.json` に `"tauri": "tauri"` のスクリプトを持つ。`@tauri-apps/cli` は 2.12 以上（署名に版の番号が入るのがこの版からで、入っていないと止まる）
 - `tauri.conf.json`
   - `build.beforeBuildCommand` に `bun run build` を書く。ワークフローは画面側を別にビルドしない
   - `bundle.active` を `true` にする
-  - `plugins.updater` に `pubkey`・`endpoints`・`"requireSignedVersion": true` を書く。`createUpdaterArtifacts` はワークフローが付けるので書かない
+  - `plugins.updater` を下のように書く。`pubkey` は、公開鍵のファイル（`.pub`）の場所ではなく中身。`createUpdaterArtifacts` はワークフローが付けるので書かない
   - Mac 版を出すなら、`bundle.macOS.signingIdentity` を `"-"`（簡易の署名）にする。**書かなくてもワークフローは止まらず、アプリ本体が署名されないまま配られる。** ダウンロードした Mac で開けないおそれがある
+
+```json
+"plugins": {
+  "updater": {
+    "endpoints": ["https://github.com/<持ち主>/<アプリ>/releases/latest/download/latest.json"],
+    "requireSignedVersion": true,
+    "pubkey": "<公開鍵のファイルの中身>"
+  }
+}
+```
+
+**更新の部品の登録と `endpoints` は、ワークフローでは確かめられない。** 間違えたまま配ると、入れた人に更新を届けられず、手で入れ直してもらうことになる。最初の版を出したら、次の版への更新を一度試す。
 
 **知っておくこと**
 
 - 次のときは、ビルドの前に止まる：タグと `Cargo.toml` の番号が違う、タグのコミットが既定のブランチに入っていない、公開済みの最新の版より新しくない
-- 練習は `release` の環境に入らない。Secrets が正しく置かれているかは、練習では分からない。足りなければ、本番のビルドが下書きを作る前に止まる
+- 練習では分からないことが3つある。どれも、だめなら本番のタグのときに、下書きを作る前に止まる
+  - Secrets が正しく置かれているか（練習は `release` の環境に入らない）
+  - `pubkey` が書かれていて、秘密鍵と合っているか（練習では使い捨ての公開鍵に差し替える）
+  - 番号が `数字.数字.数字` の形で、公開済みの版より新しいか
+- 下書きは、ふつうのリリースとして公開する。プレリリースにすると、`latest.json` が `latest` の場所に出ず、更新が届かない
 - 同じタグでもう一度流すと、前の下書きは消して作り直す。公開済みなら、何も変えずに止まる
 - 付けたタグは直さない。間違えたら次の番号を出す
 
