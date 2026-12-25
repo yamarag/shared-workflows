@@ -101,6 +101,108 @@ esac
   });
 });
 
+// 練習では通らない道なので、崩れても本番のタグを打つまで気づけない
+describe("版を確かめる手順（本番）", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "check-"));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const published = "echo v0.1.0";
+  // 本物の gh は、404 のとき、本文を標準出力にも出す
+  const notFound = `echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1`;
+
+  /**
+   * 作り物の git・gh・bun で手順を走らせる。`ancestor` は、タグのコミットが既定のブランチに
+   * 入っているかを尋ねられたときの git の終了コード、`latest` は、公開済みの最新の版を尋ねられた
+   * ときの gh の答え。尋ね方が違えば、どちらも失敗する
+   */
+  function check({ ancestor = 0, latest = published }: { ancestor?: number; latest?: string }) {
+    const command = (name: string, body: string) => {
+      writeFileSync(join(dir, name), `#!/bin/bash\n${body}\n`);
+      chmodSync(join(dir, name), 0o755);
+    };
+    const only = (args: string, answer: string) =>
+      `if [ "$*" != "${args}" ]; then echo "unexpected: $*" >&2; exit 2; fi\n${answer}`;
+    command("git", only("merge-base --is-ancestor tagged-commit origin/trunk", `exit ${ancestor}`));
+    command("gh", only("api repos/owner/app/releases/latest --jq .tag_name", latest));
+    command("bun", `jq -nc '$ARGS.positional' --args -- "$@" > "$DIR/checked"\necho 0.2.0`);
+    const { status, stdout, stderr } = spawnSync(
+      "bash",
+      ["-eo", "pipefail", "-c", stepScript(workflow("release-tauri.yml"), "Check the version")],
+      {
+        encoding: "utf8",
+        env: {
+          PATH: `${dir}:${process.env.PATH}`,
+          DIR: dir,
+          RUNNER_TEMP: dir,
+          GITHUB_OUTPUT: join(dir, "output"),
+          GITHUB_REPOSITORY: "owner/app",
+          GITHUB_REF_NAME: "v0.2.0",
+          GITHUB_SHA: "tagged-commit",
+          DEFAULT_BRANCH: "trunk",
+          SCRIPTS: "scripts",
+          CARGO_TOML: "Cargo.toml",
+          PUBLISH: "true",
+        },
+      },
+    );
+    const read = (name: string) =>
+      existsSync(join(dir, name)) ? readFileSync(join(dir, name), "utf8") : "";
+    return {
+      status,
+      stdout,
+      stderr,
+      checked: read("checked") ? JSON.parse(read("checked")) : null,
+      output: read("output"),
+    };
+  }
+  /** release.ts が受け取るはずの引数 */
+  const checkedWith = (latest: string) =>
+    ["scripts/release.ts", "check", "--cargo-toml", "Cargo.toml", "--tag", "v0.2.0", "--latest", latest];
+
+  it("既定のブランチに入っているタグは、公開済みの最新の版と比べる", () => {
+    const { status, checked, output } = check({});
+    expect(status).toBe(0);
+    expect(checked).toEqual(checkedWith("v0.1.0"));
+    expect(output).toBe("version=0.2.0\n");
+  });
+
+  it.each([
+    ["入っていない", 1],
+    ["調べられない", 128],
+  ])("タグのコミットが既定のブランチにあると確かめられなければ、止まる：%s", (_, ancestor) => {
+    const { status, stdout, checked, output } = check({ ancestor });
+    expect(status).not.toBe(0);
+    expect(stdout).toContain("::error::v0.2.0 is not on trunk.");
+    expect(checked).toBeNull();
+    expect(output).toBe("");
+  });
+
+  it("公開済みの版がまだなければ（404）、比べる版なしで確かめる", () => {
+    const { status, checked, output } = check({ latest: notFound });
+    expect(status).toBe(0);
+    expect(checked).toEqual(checkedWith(""));
+    expect(output).toBe("version=0.2.0\n");
+  });
+
+  it.each([
+    ["サーバーの失敗", "gh: Server Error (HTTP 502)"],
+    ["権限がない", "gh: Resource not accessible by integration (HTTP 403)"],
+    ["つながらない", "dial tcp: connect: connection refused"],
+  ])("最新の版を調べるのに失敗したら、「まだない」とみなさずに止まる：%s", (_, message) => {
+    const { status, stderr, checked, output } = check({
+      latest: `echo "${message}" >&2; exit 1`,
+    });
+    expect(status).not.toBe(0);
+    // 原因がログに残る
+    expect(stderr).toContain(message);
+    expect(checked).toBeNull();
+    expect(output).toBe("");
+  });
+});
+
 /** 名前の付いた仕事の、次の仕事までの中身 */
 function job(yaml: string, name: string): string {
   const jobs = yaml.slice(yaml.indexOf("\njobs:\n"));
